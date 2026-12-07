@@ -406,28 +406,30 @@ for rep_i = 1:n_ptri_reps
         CEM43_iso_max = max(CEM43_iso_max, CEM43_iso_cur);
         timeseries = thermal_update_timeseries(parameters, medium_masks, timeseries, T_cur, CEM43_cur, CEM43_iso_cur);
         
-        % PULSE OFF (within PT)
+        % PULSE OFF (within PT); an irregular train (timing.pri_list) sets each OFF length
+        off_dur = params_thermal.pt_off_steps_dur;
+        if isfield(params_thermal, 'pt_off_dur_list'), off_dur = params_thermal.pt_off_dur_list(pulse_i); end
         if params_thermal.pt_off_steps_n > 0
             thermal_diff_obj.Q(:,:,:) = 0;
             if log_thermal_updates
-                thermal_diff_obj.takeTimeStep(params_thermal.pt_off_steps_n, params_thermal.pt_off_steps_dur);
+                thermal_diff_obj.takeTimeStep(params_thermal.pt_off_steps_n, off_dur);
             else
-                evalc('thermal_diff_obj.takeTimeStep(params_thermal.pt_off_steps_n, params_thermal.pt_off_steps_dur)');
+                evalc('thermal_diff_obj.takeTimeStep(params_thermal.pt_off_steps_n, off_dur)');
             end
             if parameters.simulation.interactive && ishandle(h_thermal_fig)
                 figure(h_thermal_fig); thermal_diff_obj.plotTemp; drawnow;
             end
 
             % CEM43 iso update — see ON-phase comment above for R=T_max rationale.
-            tmp_obj.cem43_iso = tmp_obj.cem43_iso + params_thermal.pt_off_steps_n*params_thermal.pt_off_steps_dur ./ 60 .* ...
+            tmp_obj.cem43_iso = tmp_obj.cem43_iso + params_thermal.pt_off_steps_n*off_dur ./ 60 .* ...
                 (0 .* (thermal_diff_obj.T < 39 & T_max < 43) + ...
                  0.25 .* (thermal_diff_obj.T >= 39 & thermal_diff_obj.T < 43 & T_max < 43) + ...
                  0.5 .* (thermal_diff_obj.T >= 43 | T_max >= 43)).^(43 - thermal_diff_obj.T);
             tmp_obj.cem43_iso(thermal_diff_obj.T >= 57 | T_max >= 57) = Inf;
-            
+
             % Record status
             time_status_seq = [time_status_seq, struct(...
-                'time', num2cell(max([time_status_seq(:).time]) + params_thermal.pt_off_steps_n*params_thermal.pt_off_steps_dur), ...
+                'time', num2cell(max([time_status_seq(:).time]) + params_thermal.pt_off_steps_n*off_dur), ...
                 'step', num2cell(max([time_status_seq(:).step]) + params_thermal.pt_off_steps_n), ...
                 'status', 'off', 'recorded', 1)];
             

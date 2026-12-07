@@ -58,6 +58,7 @@ function run_all_tests(level)
         testsuite(fullfile(here, 'test_head_preprocessing.m')), ...
         testsuite(fullfile(here, 'test_deface_m2m.m')), ...
         testsuite(fullfile(here, 'test_hpc_job_report.m')), ...
+        testsuite(fullfile(here, 'test_hpc_scratch.m')), ...
         testsuite(fullfile(here, 'test_reports.m'))];
 
     integration_file  = fullfile(here, 'test_integration_pipeline.m');
@@ -245,6 +246,16 @@ function m = build_descriptions()
         'test_ptri_repetitions',                    'thermal_parameters: PTRI repetition count = ptrd / ptri'
         'test_on_off_steps_sum_to_pri',             'thermal_parameters: ON + OFF step durations sum to PRI'
         'test_non_integer_pulses_per_train_errors', 'thermal_parameters: non-integer pulse count raises an error'
+        'test_pd_longer_than_pri_errors',           'thermal_parameters: pd > pri raises an error'
+        'test_zero_pd_errors',                      'thermal_parameters: pd = 0 (timing unset) raises an error'
+        'test_ptd_longer_than_ptri_errors',         'thermal_parameters: ptd > ptri raises an error'
+        'test_no_ramp_is_single_unit_segment',     'thermal_parameters: no ramp keeps the rectangular ON segment (eta = 1)'
+        'test_segments_sum_to_pd',                  'thermal_parameters: ramped ON segments sum to PD for every shape'
+        'test_eta_matches_analytic',                'thermal_parameters: ramp energy factor matches linear/tukey analytic values'
+        'test_full_ramp_has_no_plateau',            'thermal_parameters: 2*ramp_dur = pd gives ramp-only pulse (linear eta = 1/3)'
+        'test_equal_step_duration_with_ramp',       'thermal_parameters: ramp works with equal_step_duration = 1'
+        'test_ramp_too_long_errors',                'thermal_parameters: 2*ramp_dur > pd raises an error'
+        'test_unknown_shape_errors',                'thermal_parameters: unknown ramp_shape raises an error'
         % --- test_transform ---
         'test_ras_to_grid_identity_affine',         'ras_to_grid: identity affine leaves RAS coords unchanged'
         'test_ras_to_grid_translation',             'ras_to_grid: translation affine applies correct grid offset'
@@ -281,11 +292,16 @@ function m = build_descriptions()
         % --- test_reports ---
         'test_risk_limits_has_new_metrics',         'get_risk_limits: includes riseT37_* and TIC'
         'test_compute_tic_valid',                   'compute_tic: finite positive TIC for a valid transducer'
+        'test_risk_limits_mi_and_pressure',         'get_risk_limits: no MI_skull/MI_skin; Psptp informational'
+        'test_compute_tic_source_model',            'compute_tic: W0 from elem_amp source intensity, pd/pri x ptd/ptri duty'
+        'test_compute_tic_fallback_without_amp',    'compute_tic: Isppa upper-bound fallback when elem_amp is missing'
         'test_compute_tic_missing_aperture_is_nan', 'compute_tic: NaN when aperture is unavailable'
         'test_embed_image_dims_finds_slices',       'embed_image_dims: embeds _x/_y/_z slice images (3D)'
         'test_embed_image_dims_no_dim_file',        'embed_image_dims: embeds the single no-dim image (2D)'
         'test_config_dump_prunes_large_arrays',     'build_config_dump: prunes large numeric arrays'
         'test_subject_report_generates',            'generate_simulation_report: builds HTML with new sections, no failures'
+        'test_water_thermal_report_has_no_failed_section', 'generate_simulation_report: water + heating report builds every section'
+        'test_subject_report_protocol_section',    'generate_simulation_report: protocol section lists timing (from timing.*), ramp and drive settings'
         'test_group_report_generates_and_flags',    'generate_group_report: analysis panel + flags one over-limit subject'
         % --- test_integration_demo (demo_inputs) ---
         'test_t1_exists',                           'demo inputs: sub-009 T1w NIfTI is present in BIDS folder'

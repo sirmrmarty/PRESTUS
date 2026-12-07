@@ -243,4 +243,46 @@ classdef test_helper < matlab.unittest.TestCase
 
     end
 
+    % ------------------------------------------------------------------ %
+    %% safe_rmdir
+    % ------------------------------------------------------------------ %
+    methods (Test, TestTags = {'safe_rmdir'})
+
+        function test_safe_rmdir_removes_populated_folder(tc)
+            d = tempname;
+            mkdir(fullfile(d, 'sub'));
+            fid = fopen(fullfile(d, 'sub', 'f.mat'), 'w'); fprintf(fid, 'x'); fclose(fid);
+            tc.verifyTrue(safe_rmdir(d, 1, 0));
+            tc.verifyFalse(isfolder(d));
+        end
+
+        function test_safe_rmdir_missing_folder_is_ok(tc)
+            tc.verifyWarningFree(@() safe_rmdir(tempname, 1, 0));
+            tc.verifyTrue(safe_rmdir(tempname, 1, 0));
+        end
+
+        function test_safe_rmdir_locked_file_warns_and_deletes_rest(tc)
+            % Windows refuses to delete a file that is still open
+            tc.assumeTrue(ispc, 'File locking only blocks deletion on Windows');
+            d = tempname;
+            mkdir(fullfile(d, 'sub'));
+            mkdir(fullfile(d, 'empty_after'));
+            for f = {fullfile(d, 'big.mat'), fullfile(d, 'sub', 'other.mat'), ...
+                     fullfile(d, 'empty_after', 'x.h5')}
+                fid = fopen(f{1}, 'w'); fprintf(fid, 'x'); fclose(fid);
+            end
+            fid = fopen(fullfile(d, 'sub', 'locked.mat'), 'w');
+            tc.addTeardown(@() rmdir(d, 's'));
+            tc.addTeardown(@() fclose(fid));
+
+            ok = tc.verifyWarning(@() safe_rmdir(d, 1, 0), 'prestus:rmdir');
+            tc.verifyFalse(ok);
+            tc.verifyFalse(isfile(fullfile(d, 'big.mat')));          % deleted
+            tc.verifyFalse(isfile(fullfile(d, 'sub', 'other.mat')));  % deleted
+            tc.verifyFalse(isfolder(fullfile(d, 'empty_after')));     % emptied -> removed
+            tc.verifyTrue(isfile(fullfile(d, 'sub', 'locked.mat')));  % only the locked file stays
+        end
+
+    end
+
 end

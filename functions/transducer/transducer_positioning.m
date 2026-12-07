@@ -67,8 +67,11 @@ if confirm_overwriting(tpos_output_file, parameters)
 
     fprintf('➤ Target: %s\n', target_name);
     target_mni = mni_targets.(target_name);
+    % optional '<target>_cs' = 'ras_plus' marks a native-space target (skips MNI warp)
+    target_cs = 'mni';
+    if isfield(mni_targets, [target_name '_cs']); target_cs = mni_targets.([target_name '_cs']); end
     target_vox = transform_coordinates(...
-        parameters, target_mni, 'mni', 'grid', img_header);
+        parameters, target_mni, target_cs, 'grid', img_header);
 
     %% Find candidate transducer positions on skull (expanding sphere)
 

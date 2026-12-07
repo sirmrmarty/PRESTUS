@@ -20,7 +20,10 @@ function params_thermal = thermal_parameters(parameters, silent)
 %                timing.post_pt_timestep [s], timing.post_ptri_dur [s],
 %                timing.equal_step_duration; optional pulse ramp:
 %                timing.ramp_shape ('linear'|'tukey'|'sigmoid'),
-%                timing.ramp_dur [s] per edge, inside PD (default 0)
+%                timing.ramp_dur [s] per edge, inside PD (default 0);
+%                optional irregular train: timing.pri_list [s], one
+%                onset-to-onset interval per pulse, sum(pri_list) == ptd
+%                (needs equal_step_duration = 0; pri is then their mean)
 %   silent    - suppress console summary printout (optional, default: false)
 %
 % Output:
@@ -32,7 +35,9 @@ function params_thermal = thermal_parameters(parameters, silent)
 %                    n_ptri_reps, post_ptri_steps_n, post_ptri_step_dur [s],
 %                    ramp_shape, ramp_dur [s], ramp_env (handle, t in [0,pd]),
 %                    pt_on_segments (N x 3: [steps_n, step_dur, q_scale]),
-%                    ramp_eta (integral(env^2)/pd), dc_eff (dc*ramp_eta)
+%                    ramp_eta (integral(env^2)/pd), dc_eff (dc*ramp_eta);
+%                    with timing.pri_list also pri_list and
+%                    pt_off_dur_list (per-pulse OFF duration [s])
 %
 % See also: THERMAL_SIMULATION, THERMAL_PLOT_PROTOCOL
 
@@ -54,11 +59,27 @@ pd  = timing.pd;
 ptd = timing.ptd;
 pt_dt = timing.pt_timestep;
 
+% Optional irregular train: per-pulse onset-to-onset intervals [s] (e.g. a
+% closed-loop trigger log). pri then holds their mean, and each OFF period
+% gets its own length (pt_off_dur_list).
+pri_list = [];
+if isfield(timing, 'pri_list') && ~isempty(timing.pri_list)
+    pri_list = double(timing.pri_list(:));
+    if timing.equal_step_duration ~= 0
+        error('PRESTUS:thermal:timing', 'timing.pri_list needs timing.equal_step_duration = 0.');
+    end
+    if abs(sum(pri_list) - ptd) > 1e-6
+        error('PRESTUS:thermal:timing', 'sum(timing.pri_list) (%g s) must equal timing.ptd (%g s).', sum(pri_list), ptd);
+    end
+    pri = mean(pri_list);
+end
+pri_min = min([pri; pri_list]);
+
 if ~(pd > 0)
     error('PRESTUS:thermal:timing', 'timing.pd must be > 0 for thermal simulations (got %g s).', pd);
 end
-if pd > pri*(1+1e-9)
-    error('PRESTUS:thermal:timing', 'timing.pd (%g s) must not exceed timing.pri (%g s).', pd, pri);
+if pd > pri_min*(1+1e-9)
+    error('PRESTUS:thermal:timing', 'timing.pd (%g s) must not exceed timing.pri (%g s).', pd, pri_min);
 end
 if timing.ptri > 0 && ptd > timing.ptri*(1+1e-9)
     error('PRESTUS:thermal:timing', 'timing.ptd (%g s) must not exceed timing.ptri (%g s).', ptd, timing.ptri);
@@ -86,6 +107,10 @@ else
     
     params_thermal.pt_on_steps_n  = round_if_integer(pd  / pt_dt, 'ON steps must be integer');
     params_thermal.pt_off_steps_n = round_if_integer((pri-pd) / pt_dt, 'OFF steps must be integer');
+end
+if ~isempty(pri_list)
+    params_thermal.pri_list        = pri_list;
+    params_thermal.pt_off_dur_list = pri_list - pd;   % per-pulse OFF; pt_off_steps_dur is their mean
 end
 
 % === Pulse envelope ramp (inside PD) ===
@@ -142,7 +167,11 @@ params_thermal.ramp_eta = sum(seg(:,1) .* seg(:,2) .* seg(:,3)) / pd;
 params_thermal.dc_eff   = dc * params_thermal.ramp_eta;
 
 % Pulses per PT
-params_thermal.n_pulses_per_pt = round_if_integer(ptd / pri, 'Pulses per PT must be integer');
+if isempty(pri_list)
+    params_thermal.n_pulses_per_pt = round_if_integer(ptd / pri, 'Pulses per PT must be integer');
+else
+    params_thermal.n_pulses_per_pt = numel(pri_list);
+end
 
 % === PTRI repetition ===
 
@@ -192,7 +221,11 @@ if ~silent
     fprintf('========================================\n');
     fprintf('Pulse:        PD=%.3fs, PRI=%.3fs (DC=%.1f%%, PRF=%.1fHz)\n', ...
         params_thermal.pd, params_thermal.pri, params_thermal.dc*100, params_thermal.prf);
-    
+    if ~isempty(pri_list)
+        fprintf('Irregular:    %d intervals, PRI = mean; min %.3fs, max %.3fs\n', ...
+            numel(pri_list), min(pri_list), max(pri_list));
+    end
+
     fprintf('Pulse Train:  PTD=%.2fs = %d pulses (%d ON + %d OFF steps @ %.2g s)\n', ...
         params_thermal.ptd, params_thermal.n_pulses_per_pt, ...
         params_thermal.pt_on_steps_n, params_thermal.pt_off_steps_n, params_thermal.pt_dt);
