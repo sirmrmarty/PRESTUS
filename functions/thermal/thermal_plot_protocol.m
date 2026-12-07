@@ -102,6 +102,7 @@ title(ax, sprintf('Session: %s over %s (PTRD)%s', what, fmt_t(pt.ptrd), cool), '
 ax = nexttile(tl);
 [sc, unit] = time_unit(pt.ptri);
 p_starts = (0:pt.n_pulses_per_pt-1)' * pt.pri;
+if isfield(pt, 'pri_list'), p_starts = [0; cumsum(pt.pri_list(1:end-1))]; end   % irregular train (fork-only)
 shade(ax, 0, pt.ptri * sc, off_col);
 what = plural(pt.n_pulses_per_pt, 'pulse');
 if resolvable(pt.pd, pt.pri - pt.pd, pt.ptri, row_px, MIN_PX)

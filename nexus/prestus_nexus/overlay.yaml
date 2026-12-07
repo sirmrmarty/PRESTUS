@@ -636,6 +636,11 @@ extra:
     kind: yaml
     default: {}
     help: "Calibration record of the drive, written by the calibration pipeline and the transducer library; isppa_wcm2 is the free-water ISPPA that elem_p_amp produces. A target_isppa_wcm2 that differs from it rescales the results."
+  timing.pri_list:
+    kind: numbers
+    default: []
+    unit: s
+    help: "Irregular pulse train (fork-only, not in Donders PRESTUS): one onset-to-onset interval per pulse [s], e.g. a closed-loop trigger log. sum(pri_list) must equal timing.ptd and every entry >= timing.pd; timing.pri is then their mean. Needs timing.equal_step_duration = 0; pulses are resolved whatever thermal.pulse_model says."
   timing.pulse_ramp_dur:
     kind: number
     default: 0
@@ -1246,6 +1251,7 @@ display:
   timing.ptri: {label: Pulse train repetition interval (PTRI)}
   timing.ptrd: {label: Pulse train repetition duration (PTRD)}
   timing.pulse_ramp_dur: {label: Pulse ramp duration}
+  timing.pri_list: {label: Pulse intervals (irregular train), advanced: true}
   timing.pulse_ramp_shape: {label: Pulse ramp shape}
   timing.pt_timestep: {label: Time step within a train, advanced: true}
   timing.post_ptri_dur: {label: Steady-state after the protocol, advanced: true}

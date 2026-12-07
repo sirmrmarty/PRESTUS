@@ -120,4 +120,46 @@ classdef (SharedTestFixtures = {prestus_paths}, TestTags = {'unit'}) test_therma
 
     end
 
+    methods (Test, TestTags = {'pri_list'})
+
+        function test_constant_pri_list_matches_regular(tc)
+            reg = thermal_parameters(tc.base, true);
+            b = tc.base;
+            b.timing.pri_list = repmat(b.timing.pri, 10, 1);   % ptd = 1 s = 10 x 0.1
+            p = thermal_parameters(b, true);
+            tc.verifyEqual(p.n_pulses_per_pt, reg.n_pulses_per_pt);
+            tc.verifyEqual(p.dc, reg.dc, 'AbsTol', 1e-12);
+            tc.verifyEqual(p.pri, reg.pri, 'AbsTol', 1e-12);
+        end
+
+        function test_irregular_pri_list(tc)
+            b = tc.base;
+            b.timing.pri_list = [0.05 0.15 0.08 0.12 0.1 0.1 0.2 0.1 0.04 0.06];  % sum 1 s, mean 0.1
+            p = thermal_parameters(b, true);
+            tc.verifyEqual(p.n_pulses_per_pt, 10);
+            tc.verifyEqual(p.pri, 0.1, 'AbsTol', 1e-12);
+            tc.verifyEqual(p.pri_list(:)', b.timing.pri_list, 'AbsTol', 1e-12);
+        end
+
+        function test_pri_list_sum_must_equal_ptd(tc)
+            b = tc.base;
+            b.timing.pri_list = repmat(0.1, 9, 1);   % 0.9 s ~= ptd 1 s
+            tc.verifyError(@() thermal_parameters(b, true), 'PRESTUS:thermal:timing');
+        end
+
+        function test_pri_list_entry_below_pd_errors(tc)
+            b = tc.base;
+            b.timing.pri_list = [0.01; repmat(0.11, 9, 1)];   % sum 1 s, first gap < pd 0.02
+            tc.verifyError(@() thermal_parameters(b, true), 'PRESTUS:thermal:timing');
+        end
+
+        function test_pri_list_needs_unequal_steps(tc)
+            b = tc.base;
+            b.timing.equal_step_duration = 1;
+            b.timing.pri_list = repmat(0.1, 10, 1);
+            tc.verifyError(@() thermal_parameters(b, true), 'PRESTUS:thermal:timing');
+        end
+
+    end
+
 end

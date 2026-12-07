@@ -196,4 +196,42 @@ classdef (SharedTestFixtures = {prestus_paths}, TestTags = {'unit'}) test_therma
 
     end
 
+    methods (Test, TestTags = {'pri_list'})
+
+        function test_pri_list_sets_pulse_onsets(tc)
+            % irregular train: pulse k starts after the sum of the previous intervals,
+            % and the pulses stay resolved although thermal.pulse_model defaults to
+            % 'train_averaged'
+            p = tc.base;
+            p.transducer = p.transducer(1);
+            p.timing = rmfield(p.timing, 'async_schedule');
+            pri = [0.05 0.15 0.08 0.12 0.1 0.1 0.2 0.1 0.04 0.06];   % sum = ptd = 1 s
+            p.timing.pri_list = pri;
+            s = thermal_schedule(p);
+            w = s.source(1).pulse_windows;
+            tc.verifyEqual(s.pulse_model, 'pulse_resolved');
+            tc.verifyEqual(w(1:10, 1), [0 cumsum(pri(1:end-1))]', 'AbsTol', 1e-12);
+            tc.verifyEqual(w(1:10, 2) - w(1:10, 1), repmat(p.timing.pd, 10, 1), 'AbsTol', 1e-12);
+        end
+
+        function test_constant_pri_list_matches_regular(tc)
+            p = tc.base;
+            p.transducer = p.transducer(1);
+            p.timing = rmfield(p.timing, 'async_schedule');
+            p.thermal.pulse_model = 'pulse_resolved';
+            reg = thermal_schedule(p);
+            p.timing.pri_list = repmat(p.timing.pri, 10, 1);
+            irr = thermal_schedule(p);
+            tc.verifyEqual(irr.source(1).pulse_windows, reg.source(1).pulse_windows, 'AbsTol', 1e-12);
+            tc.verifyEqual(irr.t0, reg.t0, 'AbsTol', 1e-12);
+        end
+
+        function test_pri_list_with_async_errors(tc)
+            p = tc.base;
+            p.timing.pri_list = repmat(0.1, 10, 1);
+            tc.verifyError(@() thermal_schedule(p, 2), 'thermal_schedule:priListAsync');
+        end
+
+    end
+
 end

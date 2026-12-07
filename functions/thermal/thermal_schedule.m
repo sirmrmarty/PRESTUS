@@ -212,6 +212,13 @@ for i = 1:n
     np = pt.n_pulses_per_pt;
     nr = pt.n_ptri_reps;
     k  = (0:np-1)' * pt.pri;
+    if isfield(pt, 'pri_list')       % irregular train (fork-only, timing.pri_list)
+        if ~strcmp(mode, 'single')
+            error('thermal_schedule:priListAsync', ...
+                'timing.pri_list is only supported for a single transducer / source.');
+        end
+        k = [0; cumsum(pt.pri_list(1:end-1))];
+    end
     r  = (0:nr-1)  * pt.ptri;
     starts = offset + reshape(k + r, [], 1);            % pulses of train 1, then train 2, ...
     tr_starts = offset + r(:);
@@ -245,6 +252,11 @@ end
 if strcmp(pulse_model, 'train_averaged') && ~ismember(mode, {'single', 'simultaneous'})
     % interleaved transducers fire in turn within a train: resolve the pulses
     fprintf('[thermal_schedule] async schedule ''%s'': pulses resolved (thermal.pulse_model ''train_averaged'' needs sources firing together)\n', mode);
+    pulse_model = 'pulse_resolved';
+end
+if strcmp(pulse_model, 'train_averaged') && isfield(timing, 'pri_list') && ~isempty(timing.pri_list)
+    % a train average would erase the irregular intervals
+    fprintf('[thermal_schedule] timing.pri_list set: pulses resolved (thermal.pulse_model ''train_averaged'' ignored)\n');
     pulse_model = 'pulse_resolved';
 end
 averaged = strcmp(pulse_model, 'train_averaged');
